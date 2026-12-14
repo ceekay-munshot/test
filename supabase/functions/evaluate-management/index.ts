@@ -18,17 +18,18 @@ async function searchFirecrawl(query: string, apiKey: string, limit = 3): Promis
   try {
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), 10000);
-    const response = await fetch("https://api.firecrawl.dev/v1/search", {
+    const response = await fetch("https://api.firecrawl.dev/v2/search", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ query, limit, scrapeOptions: { formats: ["markdown"] } }),
+      body: JSON.stringify({ query, limit, scrapeOptions: { formats: ["markdown"], maxAge: 0 } }),
       signal: controller.signal,
     });
     clearTimeout(id);
     if (!response.ok) return "";
     const data = await response.json();
-    if (!data.data) return "";
-    return data.data
+    // v2 returns search hits in data.web (v1 used a bare data array)
+    const results = Array.isArray(data.data) ? data.data : (data.data?.web ?? []);
+    return results
       .map((r: any) => `SOURCE: ${r.title || r.url}\n${(r.markdown || r.description || "").substring(0, 1500)}`)
       .filter((s: string) => s.length > 20)
       .join("\n\n---\n\n");
